@@ -1,0 +1,79 @@
+{
+  "_about": "Machine-readable description of this project and its peer projects. Keep in sync across the suite.",
+  "name": "solarwinds-node-export",
+  "title": "SolarWinds node and interface export",
+  "description": "Reads managed nodes and interfaces from the SolarWinds Orion MSSQL database (read-only) and writes the host-list files the other network tools take with -f.",
+  "suite": "Network operations tools (F5, Cisco switches, Cisco wireless, SolarWinds)",
+  "role_in_suite": "source",
+  "author": "Christopher Hull",
+  "repository": "https://github.com/christopherwhull/solarwinds-node-export",
+  "documentation": "https://christopherwhull.github.io/solarwinds-node-export/",
+  "language": "Python 3",
+  "runs_on": "Management workstation or Linux host with network access to the Orion SQL Server",
+  "requires": [
+    "Python 3.6+",
+    "pyodbc",
+    "Microsoft ODBC Driver 17/18 for SQL Server",
+    "Read-only (db_datareader) SQL login"
+  ],
+  "entry_points": [
+    {
+      "file": "solarwinds-export.py",
+      "purpose": "Export nodes and interfaces into host lists",
+      "config": "config.json (same folder)"
+    }
+  ],
+  "inputs": [
+    "SolarWinds Orion MSSQL database (dbo.Nodes, dbo.Interfaces)",
+    "config.json"
+  ],
+  "outputs": [
+    "nxos-switches.txt",
+    "ios-switches.txt",
+    "wlc-controllers.txt",
+    "f5-bigip.txt",
+    "nodes.csv",
+    "interfaces.csv"
+  ],
+  "safety": "Read-only against network devices and databases, except f5-ucs-backup which writes backups and a cron entry on the BIG-IP.",
+  "suite_workflow": [
+    "1. solarwinds-node-export: build device lists from the SolarWinds database",
+    "2. cisco-switch-precheck: baseline switches before a change, again after, then compare",
+    "3. cisco-wlc-ap-inventory: daily AP inventory check against yesterday",
+    "4. f5-ucs-backup / f5-apm-session-report: run on the BIG-IPs listed in f5-bigip.txt"
+  ],
+  "peers": [
+    {
+      "name": "cisco-switch-precheck",
+      "title": "Cisco switch pre-change baseline and comparison",
+      "role": "consumer",
+      "relationship": "feeds nxos-switches.txt and ios-switches.txt to its -f option",
+      "repository": "https://github.com/christopherwhull/cisco-switch-precheck",
+      "documentation": "https://christopherwhull.github.io/cisco-switch-precheck/"
+    },
+    {
+      "name": "cisco-wlc-ap-inventory",
+      "title": "Cisco Catalyst 9800 daily AP inventory check",
+      "role": "consumer",
+      "relationship": "feeds wlc-controllers.txt to its -f option",
+      "repository": "https://github.com/christopherwhull/cisco-wlc-ap-inventory",
+      "documentation": "https://christopherwhull.github.io/cisco-wlc-ap-inventory/"
+    },
+    {
+      "name": "f5-ucs-backup",
+      "title": "F5 BIG-IP encrypted UCS backup",
+      "role": "device-side",
+      "relationship": "lists the BIG-IPs to deploy it on (f5-bigip.txt)",
+      "repository": "https://github.com/christopherwhull/f5-ucs-backup",
+      "documentation": "https://christopherwhull.github.io/f5-ucs-backup/"
+    },
+    {
+      "name": "f5-apm-session-report",
+      "title": "F5 APM session report",
+      "role": "device-side",
+      "relationship": "lists the BIG-IPs to run it on (f5-bigip.txt)",
+      "repository": "https://github.com/christopherwhull/f5-apm-session-report",
+      "documentation": "https://christopherwhull.github.io/f5-apm-session-report/"
+    }
+  ]
+}

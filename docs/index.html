@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>solarwinds-node-export — Documentation</title>
+<style>
+  :root {
+    --fg: #1f2328; --muted: #59636e; --bg: #ffffff; --panel: #f6f8fa;
+    --border: #d1d9e0; --accent: #1f3864; --warn-bg: #fff8e6; --warn-border: #e0b84c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fg: #e6edf3; --muted: #9198a1; --bg: #0d1117; --panel: #161b22;
+      --border: #30363d; --accent: #79a6ff; --warn-bg: #2b2310; --warn-border: #8a6d1f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.6 -apple-system, "Segoe UI", Calibri, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 32px 24px 64px; }
+  header { border-bottom: 2px solid var(--accent); padding-bottom: 16px; margin-bottom: 8px; }
+  h1 { margin: 0 0 4px; font-size: 2rem; color: var(--accent); }
+  .tagline { margin: 0; color: var(--muted); }
+  nav { margin: 16px 0 8px; font-size: 0.95rem; }
+  nav a { margin-right: 14px; white-space: nowrap; }
+  h2 { margin-top: 40px; font-size: 1.35rem; color: var(--accent);
+       border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+  a { color: var(--accent); }
+  code { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 0.9em;
+         background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
+  pre { background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+        padding: 14px 16px; overflow-x: auto; line-height: 1.45; }
+  pre code { background: none; border: 0; padding: 0; font-size: 0.88em; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.95rem; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border: 1px solid var(--border); }
+  th { background: var(--panel); }
+  td:first-child { white-space: nowrap; }
+  .note { background: var(--warn-bg); border-left: 4px solid var(--warn-border);
+          padding: 10px 14px; border-radius: 4px; margin: 16px 0; }
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0; }
+  .flow span { border: 1px solid var(--border); background: var(--panel); border-radius: 6px; padding: 6px 12px; }
+  .flow b { color: var(--muted); }
+  ol li, ul li { margin-bottom: 6px; }
+  footer { margin-top: 48px; color: var(--muted); font-size: 0.85rem;
+           border-top: 1px solid var(--border); padding-top: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>solarwinds-node-export</h1>
+  <p class="tagline">Build the device lists for the network check scripts straight from the SolarWinds Orion MSSQL database, so you never maintain host files by hand.</p>
+</header>
+
+<nav>
+  <a href="#overview">Overview</a>
+  <a href="#requirements">Requirements</a>
+  <a href="#config">config.json</a>
+  <a href="#usage">Usage</a>
+  <a href="#output">Output</a>
+  <a href="#sorting">How devices are sorted</a>
+  <a href="#security">Security</a>
+  <a href="#troubleshooting">Troubleshooting</a>
+</nav>
+
+<h2 id="overview">Overview</h2>
+<div class="flow">
+  <span>SolarWinds Orion database (MSSQL)</span><b>&rarr;</b>
+  <span>solarwinds-export.py</span><b>&rarr;</b>
+  <span>host lists (.txt)</span><b>&rarr;</b>
+  <span>pre-change / inventory scripts <code>-f</code></span>
+</div>
+<p>The script reads every managed node and interface from the Orion database (read-only), sorts the nodes by device type, and writes one host-list file per type in the format the scripts' <code>-f</code> option reads. It also writes <code>nodes.csv</code> and <code>interfaces.csv</code> so you can check what was pulled.</p>
+
+<h2 id="requirements">Requirements</h2>
+<ul>
+  <li>Python 3.6 or later</li>
+  <li><code>pyodbc</code>: <code>python3 -m pip install pyodbc</code></li>
+  <li>Microsoft <strong>ODBC Driver 17 or 18 for SQL Server</strong></li>
+  <li>Network access from this machine to the SQL Server (TCP 1433 by default)</li>
+  <li>A <strong>read-only</strong> SQL login (<code>db_datareader</code> on the Orion database), or a Windows account with the same</li>
+</ul>
+
+<h2 id="config">Setup: config.json</h2>
+<p>Every setting lives in <code>config.json</code>, in the <strong>same folder as the script</strong>. Each setting has a note beside it (keys starting with <code>_</code> are notes and are ignored).</p>
+<ol>
+  <li><strong>Connection.</strong> Either paste a full ODBC <code>connection_string</code>, or fill in <code>server</code>, <code>database</code> and <code>username</code>. Replace every <code>CHANGE-ME</code>; the script stops if any are left.</li>
+  <li><strong>Authentication.</strong> <code>sql</code> for a SQL login, <code>windows</code> for the account running the script.</li>
+  <li><strong>Driver.</strong> <code>driver</code> must match an installed ODBC driver.</li>
+  <li><strong>Password.</strong> Never in the file. Put it in the environment variable named by <code>password_env</code> (default <code>SW_DB_PASS</code>), or let the script prompt.</li>
+</ol>
+<table>
+  <thead><tr><th>Setting</th><th>Meaning</th><th>Default</th></tr></thead>
+  <tbody>
+    <tr><td><code>database.connection_string</code></td><td>Full ODBC connection string; used instead of the separate fields when not empty</td><td>empty</td></tr>
+    <tr><td><code>database.driver</code></td><td>ODBC driver name</td><td>ODBC Driver 18 for SQL Server</td></tr>
+    <tr><td><code>database.server</code></td><td>SQL host; <code>HOST\INSTANCE</code> or <code>HOST,PORT</code></td><td>CHANGE-ME</td></tr>
+    <tr><td><code>database.database</code></td><td>Orion database name</td><td>SolarWindsOrion</td></tr>
+    <tr><td><code>database.authentication</code></td><td><code>sql</code> or <code>windows</code></td><td>sql</td></tr>
+    <tr><td><code>database.username</code></td><td>SQL login (sql authentication only)</td><td>CHANGE-ME</td></tr>
+    <tr><td><code>database.password_env</code></td><td>Environment variable holding the password</td><td>SW_DB_PASS</td></tr>
+    <tr><td><code>database.encrypt</code> / <code>trust_server_certificate</code></td><td>TLS to SQL Server; trust only for a self-signed certificate</td><td>true / false</td></tr>
+    <tr><td><code>output.directory</code></td><td>Where the files are written</td><td>./solarwinds-lists</td></tr>
+    <tr><td><code>output.host_field</code></td><td><code>dns</code>, <code>caption</code> or <code>ip</code></td><td>dns</td></tr>
+    <tr><td><code>output.include_down_nodes</code></td><td>List nodes that are down (otherwise written as comments)</td><td>false</td></tr>
+    <tr><td><code>output.export_interfaces</code></td><td>Write <code>interfaces.csv</code></td><td>true</td></tr>
+    <tr><td><code>lists</code></td><td>Which nodes go in which file (see below)</td><td>4 lists</td></tr>
+    <tr><td><code>queries</code></td><td>The read-only SQL (see below)</td><td>dbo.Nodes, dbo.Interfaces</td></tr>
+  </tbody>
+</table>
+
+<h2 id="usage">Usage</h2>
+<pre><code># set the password for this session (Linux / Git Bash)
+read -rs SW_DB_PASS &amp;&amp; export SW_DB_PASS
+
+python3 solarwinds-export.py --check     # test connection and queries, write nothing
+python3 solarwinds-export.py             # write the lists
+python3 solarwinds-export.py -c other-site.json</code></pre>
+
+<p>Then feed the lists to the scripts:</p>
+<pre><code>./cisco-nxos-pre-change.sh -f solarwinds-lists/nxos-switches.txt
+./cisco-ios-pre-change.sh  -f solarwinds-lists/ios-switches.txt
+./wlc-ap-inventory.sh      -f solarwinds-lists/wlc-controllers.txt</code></pre>
+
+<p>Example run (illustrative):</p>
+<pre><code>Connecting to sqlhost.example.com / SolarWindsOrion ...
+  wlc-controllers.txt       2 host(s)
+  nxos-switches.txt        14 host(s)
+  ios-switches.txt         86 host(s)  (3 down, left out)
+  f5-bigip.txt              4 host(s)
+  nodes.csv               212 node(s), 106 not in any list
+  interfaces.csv         5310 interface(s)
+Done. Lists in /home/admin/solarwinds-lists</code></pre>
+
+<h2 id="output">Output</h2>
+<table>
+  <thead><tr><th>File</th><th>Contents</th><th>Feeds</th></tr></thead>
+  <tbody>
+    <tr><td><code>nxos-switches.txt</code></td><td>Cisco Nexus (NX-OS) switches</td><td><a href="https://christopherwhull.github.io/cisco-switch-precheck/">cisco-nxos-pre-change.sh</a></td></tr>
+    <tr><td><code>ios-switches.txt</code></td><td>Other Cisco IOS / IOS-XE devices</td><td><a href="https://christopherwhull.github.io/cisco-switch-precheck/cisco-ios-pre-change.html">cisco-ios-pre-change.sh</a></td></tr>
+    <tr><td><code>wlc-controllers.txt</code></td><td>Catalyst 9800 wireless controllers</td><td><a href="https://christopherwhull.github.io/cisco-wlc-ap-inventory/">wlc-ap-inventory.sh</a></td></tr>
+    <tr><td><code>f5-bigip.txt</code></td><td>F5 BIG-IP</td><td><a href="https://christopherwhull.github.io/f5-ucs-backup/">f5-ucs-backup</a>, <a href="https://christopherwhull.github.io/f5-apm-session-report/">f5-apm-session-report</a></td></tr>
+    <tr><td><code>nodes.csv</code></td><td>Every managed node: name, host, IP, vendor, model, OS, status, and the list it went into</td><td>Review</td></tr>
+    <tr><td><code>interfaces.csv</code></td><td>Every interface on those nodes: name, caption, type, oper/admin status, speed (Mbps)</td><td>Review</td></tr>
+  </tbody>
+</table>
+<p>Each host file starts with a comment header (what it is, which server, when):</p>
+<pre><code># Cisco IOS / IOS-XE devices
+# From SolarWinds database sqlhost.example.com on 2026-12-14 07:30:02
+# 2 host(s)
+acc-sw1.corp.example.com
+acc-sw2.corp.example.com
+
+# Down in SolarWinds, left out (output.include_down_nodes = false):
+# acc-sw3.corp.example.com</code></pre>
+<p>The host written is the node's DNS name, else its SolarWinds caption, else its IP. Set <code>output.host_field</code> to <code>ip</code> to always write IPs.</p>
+
+<h2 id="sorting">How devices are sorted</h2>
+<p>The <code>lists</code> section of <code>config.json</code> decides this. Each managed node goes into the <strong>first</strong> list whose <code>vendor</code> and <code>match</code> patterns fit its SolarWinds Vendor, MachineType and IOSImage:</p>
+<ol>
+  <li><strong>wlc-controllers.txt</strong>: Cisco, and "9800", "C98xx", "Wireless LAN Controller" or "WLC"</li>
+  <li><strong>nxos-switches.txt</strong>: Cisco, and "Nexus", "N3K/N5K/N7K/N9K" or "NX-OS"</li>
+  <li><strong>ios-switches.txt</strong>: any other Cisco</li>
+  <li><strong>f5-bigip.txt</strong>: vendor F5</li>
+</ol>
+<p>Anything else appears only in <code>nodes.csv</code>. Unmanaged nodes are skipped. Down nodes are written as comments so a pre-change run doesn't stall on them.</p>
+<div class="note">
+  <strong>Check the first run.</strong> "Any other Cisco" includes routers, ASAs and older WLCs if SolarWinds has them. Open <code>nodes.csv</code> and look at the <em>List</em> column. If devices land in the wrong list, adjust the patterns in <code>config.json</code>.
+</div>
+
+<h2 id="queries">The queries</h2>
+<p>The SQL is in <code>config.json</code> under <code>queries</code>, reading the Orion views <code>dbo.Nodes</code> and <code>dbo.Interfaces</code>. If your Orion version names a column differently, change the column name before <code>AS</code> and keep the alias, because the script reads the alias. The script accepts only a single <code>SELECT</code> and connects with <code>ApplicationIntent=ReadOnly</code>.</p>
+
+<h2 id="security">Security</h2>
+<ul>
+  <li>Read-only: SELECT only, on a read-only session. Use a <code>db_datareader</code> login.</li>
+  <li>The password is never written to disk or to the output files.</li>
+  <li>Encryption is on by default. Set <code>trust_server_certificate</code> to <code>true</code> only for a self-signed SQL certificate.</li>
+  <li>The output lists your network devices; keep it somewhere access-controlled.</li>
+</ul>
+
+<h2 id="troubleshooting">Troubleshooting</h2>
+<table>
+  <thead><tr><th>Message</th><th>Fix</th></tr></thead>
+  <tbody>
+    <tr><td>placeholder values for database.&hellip;</td><td>Replace the <code>CHANGE-ME</code> values in <code>config.json</code>, or set <code>connection_string</code>.</td></tr>
+    <tr><td>pyodbc is not installed</td><td><code>python3 -m pip install pyodbc</code></td></tr>
+    <tr><td>IM002 / Data source name not found</td><td>The ODBC driver in <code>database.driver</code> isn't installed. The error lists the drivers that are.</td></tr>
+    <tr><td>Login failed (18456)</td><td>Wrong username or password, or the login has no access to the Orion database.</td></tr>
+    <tr><td>certificate error</td><td>The SQL Server certificate isn't trusted. Install its CA, or set <code>trust_server_certificate</code> to <code>true</code>.</td></tr>
+    <tr><td>query failed: Invalid column name</td><td>Your Orion version names that column differently. Fix it in <code>config.json</code> under <code>queries</code>.</td></tr>
+  </tbody>
+</table>
+
+<h2>Exit codes</h2>
+<table>
+  <thead><tr><th>Code</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><code>0</code></td><td>Lists written (or <code>--check</code> passed)</td></tr>
+    <tr><td><code>1</code></td><td>Config problem, can't connect, login failed, or a query failed</td></tr>
+    <tr><td><code>2</code></td><td>Invalid command-line options</td></tr>
+  </tbody>
+</table>
+
+<footer>
+  solarwinds-node-export · Christopher Hull · <a href="https://github.com/christopherwhull/solarwinds-node-export">Source on GitHub</a>
+</footer>
+
+</div>
+</body>
+</html>

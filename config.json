@@ -1,0 +1,83 @@
+{
+  "_README": [
+    "Settings for solarwinds-export.py. This file must sit in the same folder as the script.",
+    "Replace every value marked CHANGE-ME before the first run. Lines whose key starts with _ are notes and are ignored.",
+    "The script only runs SELECT queries, so a read-only (db_datareader) SQL login is enough and is recommended.",
+    "Do not put a password in this file: set it in the environment variable named in database.password_env."
+  ],
+
+  "database": {
+    "_note_connection_string": "EITHER fill in connection_string (it wins if not empty), OR leave it empty and fill in the separate fields below.",
+    "connection_string": "",
+    "_example_connection_string": "DRIVER={ODBC Driver 18 for SQL Server};SERVER=sqlhost.example.com,1433;DATABASE=SolarWindsOrion;UID=svc_orion_ro;Encrypt=yes;TrustServerCertificate=no;ApplicationIntent=ReadOnly",
+
+    "driver": "ODBC Driver 18 for SQL Server",
+    "_note_driver": "Must match a driver installed on this machine. Windows: ODBC Data Sources > Drivers tab. Linux: odbcinst -q -d",
+
+    "server": "CHANGE-ME.sql.server.name",
+    "_note_server": "SQL Server host name or IP. Named instance: HOST\\INSTANCE. Non-default port: HOST,PORT",
+
+    "database": "SolarWindsOrion",
+    "_note_database": "Name of the Orion database. Common names: SolarWindsOrion, SolarWinds, NetPerfMon. Check with your DBA.",
+
+    "authentication": "sql",
+    "_note_authentication": "sql = SQL login (username + password from password_env). windows = the Windows/AD account running the script (no password needed).",
+
+    "username": "CHANGE-ME-readonly-login",
+    "password_env": "SW_DB_PASS",
+    "_note_password_env": "Name of the environment variable that holds the password. Windows: set SW_DB_PASS=... (or $env:SW_DB_PASS='...'). Linux: read -rs SW_DB_PASS && export SW_DB_PASS. If it is not set, you are prompted.",
+
+    "encrypt": true,
+    "trust_server_certificate": false,
+    "_note_tls": "Leave encrypt on. Set trust_server_certificate to true only if the SQL Server uses a self-signed certificate.",
+
+    "timeout_seconds": 30
+  },
+
+  "output": {
+    "directory": "./solarwinds-lists",
+    "_note_directory": "Where the lists and CSV files are written. Relative paths are relative to where you run the script.",
+
+    "host_field": "dns",
+    "_note_host_field": "What to write in the host lists: dns (DNS name, falling back to caption, then IP), caption (SolarWinds node name), or ip.",
+
+    "include_down_nodes": false,
+    "_note_include_down_nodes": "false = nodes that are down in SolarWinds are written as comments, so pre-change runs don't stall on them.",
+
+    "export_interfaces": true
+  },
+
+  "lists": [
+    {
+      "_note": "Each node goes into the FIRST list whose patterns match. vendor/match are case-insensitive regular expressions. match is tested against MachineType and IOSImage together.",
+      "file": "wlc-controllers.txt",
+      "title": "Cisco Catalyst 9800 wireless controllers",
+      "vendor": "cisco",
+      "match": "9800|C98\\d\\d|Wireless LAN Controller|\\bWLC\\b"
+    },
+    {
+      "file": "nxos-switches.txt",
+      "title": "Cisco Nexus (NX-OS) switches",
+      "vendor": "cisco",
+      "match": "Nexus|N[3579]K|NX-?OS"
+    },
+    {
+      "file": "ios-switches.txt",
+      "title": "Cisco IOS / IOS-XE devices",
+      "vendor": "cisco",
+      "match": ""
+    },
+    {
+      "file": "f5-bigip.txt",
+      "title": "F5 BIG-IP",
+      "vendor": "\\bF5\\b",
+      "match": ""
+    }
+  ],
+
+  "queries": {
+    "_note": "Read-only queries against the Orion database views. Only SELECT is allowed. Keep the column aliases (AS ...) as they are: the script reads those names. If your Orion version names a column differently, change the part BEFORE the AS.",
+    "nodes": "SELECT n.NodeID AS NodeID, n.Caption AS Caption, n.DNS AS DNS, n.SysName AS SysName, n.IP_Address AS IPAddress, n.Vendor AS Vendor, n.MachineType AS MachineType, n.IOSImage AS IOSImage, n.IOSVersion AS IOSVersion, n.Status AS Status, n.StatusDescription AS StatusDescription FROM dbo.Nodes n WHERE n.UnManaged = 0 ORDER BY n.Caption",
+    "interfaces": "SELECT i.NodeID AS NodeID, i.InterfaceID AS InterfaceID, i.InterfaceName AS Name, i.Caption AS Caption, i.InterfaceTypeName AS Type, i.OperStatus AS OperStatus, i.AdminStatus AS AdminStatus, i.InterfaceSpeed AS Speed FROM dbo.Interfaces i ORDER BY i.NodeID, i.InterfaceName"
+  }
+}
